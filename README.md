@@ -14,7 +14,7 @@ Needs a sourced ROS 2 environment (CI builds it on Humble, Jazzy and Lyrical). W
 
 ```bash
 # ROS 2 sourced; if you use a venv, create it with --system-site-packages
-pip install git+https://github.com/darshmenon/slam_doctor
+pip install slam-doctor      # latest main instead: pip install git+https://github.com/darshmenon/slam_doctor
 slam_doctor --help
 ```
 

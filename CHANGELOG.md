@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+## 0.2.2
+- The PyPI page now shows the README. No code changes.
+
 ## 0.2.1
 - Releases publish to PyPI. No code changes.
 
