@@ -1,6 +1,27 @@
 # slam_doctor
 
-**Is my SLAM healthy?** Attach to any running ROS 2 SLAM (slam_toolbox, Cartographer, RTAB-Map, ORB-SLAM3) and get loop-closure and map-correction timestamps, tracking-lost flaps, map stalls, odometry drift and feature-poor camera views.
+**Use it when** your robot's map looks wrong, stops growing, or the robot seems to lose track of where it is. SLAM is the software that builds the map while working out the robot's position (slam_toolbox, Cartographer, RTAB-Map, ORB-SLAM3 and others).
+
+**What it does:** watches the running system and warns when the map stops updating or is wiped, tracking is lost, the position jumps or drifts, sensor data stops, or the camera sees too little detail. It sends no commands to the robot.
+
+**What you get back:** findings with a code and, with `--hints`, a next step. Real output from a slam_toolbox maze run (a 0.51 m position correction) and an ORB-SLAM3 cafe run:
+
+```
+WARN  [BIG_JUMP] map jumped 0.51m / 0.0deg 7s ago
+      -> large map correction: expect plan and costmap jumps; clear costmaps after it (costmap_ghost_clear)
+
+WARN  [FEATURE_POOR] 5 consecutive frames: 74 keypoints, sharpness 52, mean 145
+      -> few corners in view (blank wall/floor): a feature-based SLAM will lose tracking here
+```
+
+**First command,** with your robot or sim running SLAM (more in [Install](#install)):
+
+```bash
+source /opt/ros/humble/setup.bash               # use your distro
+/usr/bin/python3 -m venv --system-site-packages ~/doctor-venv && source ~/doctor-venv/bin/activate   # the Python your ROS uses
+pip install slam-doctor
+slam_doctor --once 30 --hints                   # watch for 30 s, then one report; add --image /camera/image_raw for camera checks
+```
 
 Companion to [nav2_doctor](https://github.com/darshmenon/nav2_doctor) (why isn't my robot moving?). Built from the [rosnav](https://github.com/darshmenon/rosnav) project's mapping bugs.
 
@@ -36,16 +57,6 @@ ros2 run slam_doctor slam_doctor --once 30 --json                  # CI: exit 1 
 ros2 run slam_doctor slam_doctor --events loops.jsonl              # loop-closure timeline
 ```
 
-Real output from a slam_toolbox maze run (a 0.51 m `map->odom` correction) and an ORB-SLAM3 cafe run:
-
-```
-WARN  [BIG_JUMP] map jumped 0.51m / 0.0deg 7s ago
-      -> large map correction: expect plan and costmap jumps; clear costmaps after it (costmap_ghost_clear)
-
-WARN  [FEATURE_POOR] 5 consecutive frames: 74 keypoints, sharpness 52, mean 145
-      -> few corners in view (blank wall/floor): a feature-based SLAM will lose tracking here
-```
-
 ## Checks
 
 | Code | Level | Meaning |
@@ -75,6 +86,14 @@ slam_doctor --baseline --baseline-file my_robot.json      # later: RATE_DROP / R
 
 The rate is the median messages per second: plain statistics, no model. A tracker that goes silent is still `TRACKING_LOST`, not a rate finding. Sparse streams such as `/map` (a few updates a minute) are not baselined.
 
+## Calibrate the camera checks
+
+```bash
+slam_doctor --calibrate frames/     # .png/.jpg frames from a healthy run; needs OpenCV, no ROS
+```
+
+It prints keypoint, sharpness and brightness statistics for your frames and suggests `KEYPOINTS_MIN` and `SHARPNESS_MIN`. It only prints them: there is no option to set them, so change the constants in `slam_doctor/features.py`.
+
 ## How it works
 
 Only topics: `/tf` (`map->odom`), `/odom`, `/map` and optionally a camera. No SLAM-specific plugin, so it works with any backend. Camera checks use OpenCV ORB when installed and a NumPy corner proxy otherwise, sampled at 1 Hz.
@@ -87,7 +106,6 @@ Only topics: `/tf` (`map->odom`), `/odom`, `/map` and optionally a camera. No SL
 
 ## Roadmap
 
-- per-camera calibration command (`slam_doctor --calibrate DIR`)
 - live terminal view, multi-robot discovery
 - score a rosbag offline
 
