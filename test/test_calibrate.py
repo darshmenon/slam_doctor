@@ -25,3 +25,15 @@ def test_calibrate_cli_on_a_folder(tmp_path, capsys):
 
 def test_calibrate_empty_folder(tmp_path, capsys):
     assert calibrate_main(str(tmp_path)) == 2
+
+
+def test_calibrate_cli_without_readable_frames(tmp_path, capsys):
+    (tmp_path / "a.png").write_bytes(b"not an image")
+    assert calibrate_main(str(tmp_path)) == 2
+    assert "could be read" in capsys.readouterr().out
+
+
+def test_calibrate_equals_form_reaches_calibrate(tmp_path, capsys):
+    from slam_doctor.doctor import main
+    assert main([f"--calibrate={tmp_path}"]) == 2
+    assert "no .png/.jpg frames" in capsys.readouterr().out

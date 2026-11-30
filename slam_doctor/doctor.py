@@ -38,7 +38,14 @@ def calibrate_main(directory):
         print(f'error: no .png/.jpg frames in {directory}')
         return 2
     paths = paths[::max(1, len(paths) // 60)]          # ~60 frames is plenty
-    r = calibrate(paths)
+    try:
+        r = calibrate(paths)
+    except ImportError:
+        print('error: --calibrate needs OpenCV to read the frames (pip install opencv-python-headless)')
+        return 2
+    except ValueError:
+        print(f'error: none of the frames in {directory} could be read as images')
+        return 2
     cur = KEYPOINTS_MIN if r['orb'] else KEYPOINTS_MIN_PROXY
     print(f'{r["frames"]} frames from {directory} ({"OpenCV ORB fast7" if r["orb"] else "NumPy proxy"})')
     for k in ('keypoints', 'sharpness'):
@@ -51,6 +58,7 @@ def calibrate_main(directory):
 def main(argv=None):
     import sys
     args_list = list(sys.argv[1:] if argv is None else argv)
+    args_list = [x for a in args_list for x in (a.split('=', 1) if a.startswith('--calibrate=') else [a])]
     if '--calibrate' in args_list:                       # no ROS needed
         i = args_list.index('--calibrate')
         if i + 1 >= len(args_list):
