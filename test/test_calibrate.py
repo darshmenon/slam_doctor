@@ -27,10 +27,26 @@ def test_calibrate_empty_folder(tmp_path, capsys):
     assert calibrate_main(str(tmp_path)) == 2
 
 
-def test_calibrate_cli_without_readable_frames(tmp_path, capsys):
+def _raising(exc):
+    def f(paths, loader=None):
+        raise exc
+    return f
+
+
+def test_calibrate_cli_without_readable_frames(tmp_path, capsys, monkeypatch):
+    import slam_doctor.features as features
     (tmp_path / "a.png").write_bytes(b"not an image")
+    monkeypatch.setattr(features, "calibrate", _raising(ValueError("no readable images")))
     assert calibrate_main(str(tmp_path)) == 2
     assert "could be read" in capsys.readouterr().out
+
+
+def test_calibrate_cli_without_opencv(tmp_path, capsys, monkeypatch):
+    import slam_doctor.features as features
+    (tmp_path / "a.png").write_bytes(b"x")
+    monkeypatch.setattr(features, "calibrate", _raising(ImportError("cv2")))
+    assert calibrate_main(str(tmp_path)) == 2
+    assert "needs OpenCV" in capsys.readouterr().out
 
 
 def test_calibrate_equals_form_reaches_calibrate(tmp_path, capsys):
