@@ -154,3 +154,20 @@ def test_requested_camera_that_never_publishes_or_stops():
     off = SlamDoctor()
     off.started = 0.0
     assert 'IMAGE_NONE' not in _codes(off, 10.0)
+
+
+def test_baseline_load_rejects_malformed_files(tmp_path):
+    import json
+    import pytest
+    from slam_doctor.baseline import load, save
+    good = tmp_path / "g.json"
+    save({'odom': {'hz': 20.0, 'jitter': 0.0, 'n': 1}}, str(good))
+    assert load(str(good))['odom']['hz'] == 20.0
+    for i, text in enumerate(('not json', '[]', '{"streams": []}', '{"streams": {"odom": 5}}',
+                              '{"streams": {"odom": {"hz": 0}}}', '{"streams": {"odom": {}}}')):
+        p = tmp_path / f"b{i}.json"
+        p.write_text(text)
+        with pytest.raises(ValueError):
+            load(str(p))
+    with pytest.raises(ValueError):
+        load(str(tmp_path / "missing.json"))

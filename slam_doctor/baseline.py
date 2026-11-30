@@ -68,6 +68,21 @@ def save(baseline, path):
 
 
 def load(path):
-    with open(path) as f:
-        data = json.load(f)
-    return data['streams']
+    """Read a baseline file written by `save`. Raises ValueError with a readable message (never a bare traceback, and never
+    a malformed entry that only crashes later inside `check`) for a missing file, bad JSON, no `streams`, or an entry
+    without a positive numeric `hz`."""
+    try:
+        with open(path) as f:
+            data = json.load(f)
+    except OSError as e:
+        raise ValueError(f'cannot read baseline file {path!r}: {e.strerror or e}') from None
+    except ValueError as e:
+        raise ValueError(f'baseline file {path!r} is not valid JSON ({e}); re-create it with --learn') from None
+    streams = data.get('streams') if isinstance(data, dict) else None
+    if not isinstance(streams, dict):
+        raise ValueError(f'baseline file {path!r} has no "streams" object; re-create it with --learn')
+    for name, entry in streams.items():
+        hz = entry.get('hz') if isinstance(entry, dict) else None
+        if isinstance(hz, bool) or not isinstance(hz, (int, float)) or not hz > 0:
+            raise ValueError(f'baseline file {path!r}: stream {name!r} needs a positive numeric "hz", got {entry!r}')
+    return streams

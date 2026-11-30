@@ -99,7 +99,10 @@ def main(argv=None):
     d = SlamDoctor(need_images=bool(args.image))
     if args.baseline:
         from .baseline import load
-        d.baseline = load(args.baseline_file)
+        try:
+            d.baseline = load(args.baseline_file)
+        except ValueError as e:
+            ap.error(str(e))
     if args.learn:
         args.once = args.learn
     ns = ('/' + args.ns.strip('/')) if args.ns else ''
