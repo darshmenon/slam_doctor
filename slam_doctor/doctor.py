@@ -20,9 +20,14 @@ def fmt(findings, hints=False):
 
 
 def to_json(findings, summary, ns, now_wall):
-    return json.dumps({'time': now_wall, 'ns': ns, 'ok': not any(x.level == 'ERROR' for x in findings),
-                       'summary': summary,
-                       'findings': [dict(x.__dict__, hint=HINTS.get(x.code)) for x in findings]})
+    from . import _doctor_json as dj
+    out = {'time': now_wall, 'ns': ns, 'ok': not any(x.level == 'ERROR' for x in findings),
+           'summary': summary,
+           'findings': [dict(x.__dict__, hint=HINTS.get(x.code)) for x in findings]}
+    shared = dj.envelope('slam_doctor', dj.pkg_version('slam_doctor'), [(x.level, x.code, x.msg) for x in findings])
+    for old, new in zip(out['findings'], shared['findings']):      # old keys stay; the shared ones go beside them
+        old.update(severity=new['severity'], message=new['message'], evidence=new['evidence'])
+    return json.dumps(dict(out, **{k: v for k, v in shared.items() if k != 'findings'}))
 
 
 def yaw_of(q):
@@ -91,8 +96,24 @@ def main(argv=None):
     ap.add_argument('--baseline', action='store_true', help='also flag streams far slower or faster than the learned baseline')
     ap.add_argument('--calibrate', metavar='DIR', help='measure your own camera frames and suggest thresholds, then exit')
     ap.add_argument('--events', help='append the correction/loop-closure timeline to this JSONL file')
+    ap.add_argument('--bag', metavar='DIR', help='check a recorded rosbag2 offline (bag time as the clock), print one report, exit 1 on ERROR; no live ROS needed')
     ap.add_argument('--diagnostics', action='store_true', help='also publish /diagnostics')
     args, ros_args = ap.parse_known_args(argv)
+
+    if args.bag:
+        from .replay import read_bag, replay
+        d = SlamDoctor(need_images=bool(args.image))
+        end = replay(d, read_bag(args.bag), ns=args.ns, map_frame=args.map_frame, odom_frame=args.odom_frame, image_topic=args.image)
+        if end is None:
+            print(f'error: no usable messages (tf, odom, scan, map, image) in {args.bag}')
+            return 2
+        found = d.diagnose(end)
+        if args.json:
+            print(to_json(found, d.summary(end), args.ns, time.time()))
+        else:
+            print(f'--- slam_doctor offline {args.bag}: {end - d.started:.0f} s of bag time ---')
+            print(fmt(found, args.hints))
+        return 1 if any(x.level == 'ERROR' for x in found) else 0
 
     rclpy.init(args=ros_args)
     node = Node('slam_doctor')

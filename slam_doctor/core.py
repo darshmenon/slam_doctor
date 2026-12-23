@@ -30,6 +30,7 @@ class Finding:
 
 
 HINTS = {
+    'SMOOTH_CORRECTION': 'map->odom keeps moving in steps below the jump threshold: treat the correction count as a lower bound, and compare the final map or trajectory against ground truth (slam_score)',
     'RATE_DROP': "a stream is much slower than this robot's learned normal: check CPU load, the SLAM node's publish rate or a throttled bridge; re-learn with --learn if the change is intended",
     'RATE_SPIKE': "a stream is much faster than this robot's learned normal: a duplicate publisher or a changed rate setting; re-learn with --learn if intended",
     'TRACKING_LOST': 'move back to a textured, well-lit area; check camera topic rate; look for tracker reset in the SLAM log',
@@ -71,6 +72,7 @@ class SlamDoctor:
         self.odom_xy = None
         self.travel = 0.0              # metres of odometry travelled
         self.corrected = 0.0           # metres of map->odom correction
+        self.smooth = 0.0              # metres of map->odom motion in steps too small to count as a correction (smooth SLAMs)
         self.map_seen = False
         self.free = None
         self.free_changed_t = None
@@ -93,6 +95,8 @@ class SlamDoctor:
             if d > JUMP_M or a > JUMP_DEG:
                 self.corrected += d
                 self.events.append({'t': now, 'kind': 'correction', 'dist': round(d, 3), 'deg': round(a, 2)})
+            else:
+                self.smooth += d
         self.last_mo, self.last_mo_t = (x, y, yaw), now
 
     def scan(self, now):
@@ -164,6 +168,10 @@ class SlamDoctor:
         if self.travel >= DRIFT_MIN_TRAVEL_M and self.corrected / self.travel > DRIFT_RATIO:
             f.append(Finding('WARN', 'DRIFT_HIGH', f'{self.corrected:.1f}m of map correction over {self.travel:.1f}m '
                                                    f'travelled ({self.corrected / self.travel:.2f} m/m)'))
+        if (self.travel >= DRIFT_MIN_TRAVEL_M and self.smooth / self.travel > DRIFT_RATIO
+                and not (self.corrected / self.travel > DRIFT_RATIO)):
+            f.append(Finding('INFO', 'SMOOTH_CORRECTION', f'{self.smooth:.1f}m of map->odom motion in small steps over {self.travel:.1f}m '
+                                                           f'travelled: the SLAM corrects smoothly, so loop closures and drift are undercounted'))
         if len(self.frames) == FEATURE_FRAMES:
             for code in sorted(set.intersection(*self.frames)):
                 f.append(Finding('WARN', code, f'{FEATURE_FRAMES} consecutive frames: ' +

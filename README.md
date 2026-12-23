@@ -69,6 +69,7 @@ ros2 run slam_doctor slam_doctor --events loops.jsonl              # loop-closur
 | `TRACKING_FLAP` | WARN | tracker stopped and resumed 3+ times in 30 s |
 | `MAP_STALL` | ERROR | no new free cells for 20 s while the robot moved 1 m |
 | `JUMP_STORM` / `BIG_JUMP` | WARN | 4+ map corrections in 60 s / a correction of 0.5 m or more |
+| `SMOOTH_CORRECTION` | INFO | small `map->odom` steps add up to more than 0.10 m per metre travelled |
 | `DRIFT_HIGH` | WARN | more than 0.10 m of map correction per metre travelled |
 | `FEATURE_POOR`, `BLURRED`, `DARK`, `OVEREXPOSED` | WARN | camera frames a feature-based SLAM will struggle with (`--image`) |
 | `NO_MAP_ODOM`, `MAP_NONE` | WARN | no `map->odom` or no `/map` seen |
@@ -98,15 +99,42 @@ It prints keypoint, sharpness and brightness statistics for your frames and sugg
 
 Only topics: `/tf` (`map->odom`), `/odom`, `/map` and optionally a camera. No SLAM-specific plugin, so it works with any backend. Camera checks use OpenCV ORB when installed and a NumPy corner proxy otherwise, sampled at 1 Hz.
 
+## Tested on
+
+- 2026-12-19: the repo's unit tests, `python3 -m pytest test` in a sourced ROS 2 Humble shell: 35 passed, 1 skipped. It only reads live topics, so there was no saved log or bag to run it on; it has not been run on a recorded run.
+
 ## Limits
 
-- Loop closures are inferred from `map->odom` steps, so a SLAM that publishes corrections smoothly will show smaller steps.
+- Loop closures are inferred from `map->odom` steps, so a SLAM that publishes corrections smoothly will show smaller steps. `SMOOTH_CORRECTION` (INFO) adds up those small steps and says when they exceed 0.10 m per metre travelled; sensor jitter in `map->odom` also adds up, so read it as a hint, not proof.
 - Camera thresholds were calibrated on 20 Gazebo cafe frames (ORB at `fastThreshold=7`, ORB-SLAM3's own minimum: 681-1000 keypoints everywhere; default FAST gave as few as 8). Real cameras differ, so check your own frames; the first draft used default FAST and flagged a healthy ORB-SLAM3 run in 44 of 47 reports.
 - One robot per run; use `--ns` once per robot.
 
 ## Roadmap
 
-- live terminal view, multi-robot discovery
+- live terminal view, multi-robot discovery (offline bags already work: `slam_doctor --bag DIR [--json]`)
 - score a rosbag offline
 
 Apache-2.0
+
+## What covers what
+
+| Tool | When | What it checks |
+|---|---|---|
+| slam_doctor | live, while the robot runs | map updates, lost tracking, jumps, silent sensors, camera texture |
+| [vslam_preflight](https://github.com/darshmenon/vslam_preflight) | before a visual SLAM run | settings yaml against camera_info, depth units, tracking-loss lines in a log |
+| [slam_score](https://github.com/darshmenon/slam_score) | after the run | final map against true walls |
+| [evo](https://github.com/MichaelGrupp/evo) | after the run | trajectory error (ATE, RPE) |
+
+## Works well with
+
+| Repo | How |
+|---|---|
+| [slam_score](https://github.com/darshmenon/slam_score) | score the finished map |
+| [lidar_imu_check](https://github.com/darshmenon/lidar_imu_check) | check inputs before running |
+| [vslam_preflight](https://github.com/darshmenon/vslam_preflight) | visual SLAM preflight |
+| [run_hygiene](https://github.com/darshmenon/run_hygiene) | run pass rules |
+| [rosnav](https://github.com/darshmenon/rosnav) | SLAM stack |
+| [lio-vio-fusion-tools](https://github.com/darshmenon/lio-vio-fusion-tools) | uses or checks this repo |
+| [ros2_doctor_mcp](https://github.com/darshmenon/ros2_doctor_mcp) | uses or checks this repo |
+
+More robotics tools and stacks: [github.com/darshmenon](https://github.com/darshmenon?tab=repositories). If this helps you, a star on the repos you use is appreciated.

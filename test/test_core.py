@@ -171,3 +171,27 @@ def test_baseline_load_rejects_malformed_files(tmp_path):
             load(str(p))
     with pytest.raises(ValueError):
         load(str(tmp_path / "missing.json"))
+
+
+def test_to_json_has_shared_doctor_schema_beside_old_keys():
+    import json
+    from slam_doctor.core import Finding
+    from slam_doctor.doctor import to_json
+    j = json.loads(to_json([Finding('ERROR', 'TF_STALE', 'x'), Finding('WARN', 'W', 'y')], {'score': 1}, '', 1.0))
+    assert j['schema_version'] == 1 and j['tool'] == 'slam_doctor' and j['status'] == 'error' and j['exit_code'] == 1
+    assert j['ok'] is False and j['summary'] == {'score': 1}
+    assert [(x['code'], x['severity'], x['message'], x['evidence']) for x in j['findings']] == [
+        ('TF_STALE', 'error', 'x', {}), ('W', 'warn', 'y', {})]
+    assert j['findings'][0]['level'] == 'ERROR' and j['findings'][0]['msg'] == 'x'
+
+
+def test_smooth_correction_is_reported_when_steps_are_small():
+    from slam_doctor.core import SlamDoctor
+    d = SlamDoctor()
+    x = 0.0
+    for i in range(200):                       # 0.05 m per step: never a counted correction
+        d.odom(i * 0.1, 0.0, float(i))
+        d.map_odom(x, 0.0, 0.0, float(i))
+        x += 0.05
+    codes = [f.code for f in d.diagnose(200.0)]
+    assert 'SMOOTH_CORRECTION' in codes and 'DRIFT_HIGH' not in codes
