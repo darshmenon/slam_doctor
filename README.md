@@ -111,7 +111,7 @@ Only topics: `/tf` (`map->odom`), `/odom`, `/map` and optionally a camera. No SL
 
 ## Roadmap
 
-- live terminal view, multi-robot discovery (offline bags already work: `slam_doctor --bag DIR [--json]`)
+- live terminal view, live multi-robot discovery (offline bags already work: `slam_doctor --bag DIR [--json]`, and `--bag DIR --all-ns` finds every robot namespace in the bag and reports each; tested on synthetic records only)
 - score a rosbag offline
 
 Apache-2.0

@@ -97,8 +97,28 @@ def main(argv=None):
     ap.add_argument('--calibrate', metavar='DIR', help='measure your own camera frames and suggest thresholds, then exit')
     ap.add_argument('--events', help='append the correction/loop-closure timeline to this JSONL file')
     ap.add_argument('--bag', metavar='DIR', help='check a recorded rosbag2 offline (bag time as the clock), print one report, exit 1 on ERROR; no live ROS needed')
+    ap.add_argument('--all-ns', action='store_true', help='with --bag: find every robot namespace in the bag (prefixes of /tf or /odom) and report each one')
     ap.add_argument('--diagnostics', action='store_true', help='also publish /diagnostics')
     args, ros_args = ap.parse_known_args(argv)
+
+    if args.bag and args.all_ns:
+        from .replay import read_bag, replay_all
+        runs = replay_all(lambda: SlamDoctor(need_images=bool(args.image)), read_bag(args.bag),
+                          map_frame=args.map_frame, odom_frame=args.odom_frame, image_topic=args.image)
+        runs = {ns: (d, end) for ns, (d, end) in runs.items() if end is not None}
+        if not runs:
+            print(f'error: no robot namespaces with usable messages in {args.bag}')
+            return 2
+        bad = False
+        for ns, (d, end) in sorted(runs.items()):
+            found = d.diagnose(end)
+            bad = bad or any(x.level == 'ERROR' for x in found)
+            if args.json:
+                print(to_json(found, d.summary(end), ns, time.time()))
+            else:
+                print(f'--- slam_doctor offline {args.bag} ns="{ns}": {end - d.started:.0f} s of bag time ---')
+                print(fmt(found, args.hints))
+        return 1 if bad else 0
 
     if args.bag:
         from .replay import read_bag, replay

@@ -72,3 +72,31 @@ def replay(d, records, **kw):
         if feed(d, topic, kind, msg, t, last_img=last_img, **kw):
             last = t
     return last
+
+
+_SUFFIXES = {'/odom': 'odom', '/scan': 'scan', '/map': 'map', '/tf': 'tf'}
+
+
+def discover_namespaces(topics):
+    """Robot namespaces found in a list of topic names (a bag's, or the live graph's): the prefix in front of a
+    `/tf` or `/odom` topic. `/tf`, `/odom` alone give '' (a single un-namespaced robot). Needs `/tf` or `/odom`, since
+    a namespace with only a map or scan has nothing to compare against. Returns a sorted list of prefixes
+    such as ['/robot1', '/robot2']."""
+    found = {}
+    for t in topics:
+        for suf, kind in _SUFFIXES.items():
+            if t.endswith(suf):
+                found.setdefault(t[:-len(suf)], set()).add(kind)
+    return sorted(ns for ns, kinds in found.items() if kinds & {'tf', 'odom'})
+
+
+def replay_all(make_doctor, records, namespaces=None, **kw):
+    """One doctor per robot namespace from the same recording. `records` is consumed once. Namespaces default to
+    those discovered in the records. Returns {namespace: (doctor, last bag time or None)}."""
+    records = list(records)
+    namespaces = discover_namespaces({r[0] for r in records}) if namespaces is None else namespaces
+    out = {}
+    for ns in namespaces:
+        d = make_doctor()
+        out[ns] = (d, replay(d, records, ns=ns, **kw))
+    return out

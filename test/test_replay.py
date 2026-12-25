@@ -27,3 +27,25 @@ def test_feed_ignores_other_namespace_and_frames():
     assert feed(d, '/robot2/odom', 'odom', odom(1.0)[2], 1.0, ns='robot1') is False
     assert feed(d, '/tf', 'tf', tf(0, 1.0, child='base')[2], 1.0) is False
     assert feed(d, '/tf', 'tf', tf(0, 1.0)[2], 1.0) is True
+
+
+def test_discover_namespaces():
+    from slam_doctor.replay import discover_namespaces
+    assert discover_namespaces(['/robot2/odom', '/robot1/tf', '/robot1/scan', '/rosout']) == ['/robot1', '/robot2']
+    assert discover_namespaces(['/tf', '/odom', '/map']) == ['']
+    assert discover_namespaces(['/ghost/map', '/ghost/scan']) == []
+    assert discover_namespaces(['/a/b/odom']) == ['/a/b']
+
+
+def test_replay_all_scores_each_robot_separately():
+    from slam_doctor.replay import replay_all
+
+    def ns_rec(prefix, rec):
+        topic, kind, msg, t = rec
+        return (prefix + topic, kind, msg, t)
+    good = [ns_rec('/r1', tf(0.0, float(t))) for t in range(40)] + [ns_rec('/r1', odom(float(t))) for t in range(40)]
+    lost = [ns_rec('/r2', tf(0.0, float(t))) for t in range(5)] + [ns_rec('/r2', odom(float(t))) for t in range(40)]
+    runs = replay_all(SlamDoctor, sorted(good + lost, key=lambda r: r[3]))
+    assert sorted(runs) == ['/r1', '/r2']
+    codes = {ns: [f.code for f in d.diagnose(end)] for ns, (d, end) in runs.items()}
+    assert 'TRACKING_LOST' in codes['/r2'] and 'TRACKING_LOST' not in codes['/r1']
