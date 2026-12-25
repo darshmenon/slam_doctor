@@ -71,7 +71,13 @@ def main(argv=None):
             return 2
         return calibrate_main(args_list[i + 1])
     import numpy as np
-    import rclpy
+    try:
+        import rclpy
+    except ImportError:
+        # pip install brings the doctor but not rclpy: that only comes from a ROS 2 install
+        print('slam_doctor needs a ROS 2 environment (rclpy was not found). Source ROS 2 first '
+              '(`source /opt/ros/<distro>/setup.bash`).')
+        return 2
     from nav_msgs.msg import OccupancyGrid, Odometry
     from rclpy.node import Node
     from rclpy.qos import QoSProfile, qos_profile_sensor_data
