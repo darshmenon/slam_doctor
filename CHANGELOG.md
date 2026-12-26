@@ -1,6 +1,7 @@
 # Changelog
 
-## Unreleased
+## 0.3.0
+- Without a ROS 2 environment the command now says so instead of printing a traceback.
 - `SMOOTH_CORRECTION` (INFO): map->odom motion in steps below the jump threshold is summed and compared with travel, since smooth SLAMs undercount corrections.
 - `--bag DIR`: check a recorded rosbag2 offline with the live checks, bag time as the clock; one report, exit 1 on ERROR, `--json` works. Pure `replay.feed` is tested without ROS.
 
