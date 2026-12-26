@@ -24,7 +24,7 @@ def to_json(findings, summary, ns, now_wall):
     out = {'time': now_wall, 'ns': ns, 'ok': not any(x.level == 'ERROR' for x in findings),
            'summary': summary,
            'findings': [dict(x.__dict__, hint=HINTS.get(x.code)) for x in findings]}
-    shared = dj.envelope('slam_doctor', dj.pkg_version('slam_doctor'), [(x.level, x.code, x.msg) for x in findings])
+    shared = dj.envelope('slam_doctor', __version__, [(x.level, x.code, x.msg) for x in findings])
     for old, new in zip(out['findings'], shared['findings']):      # old keys stay; the shared ones go beside them
         old.update(severity=new['severity'], message=new['message'], evidence=new['evidence'])
     return json.dumps(dict(out, **{k: v for k, v in shared.items() if k != 'findings'}))
